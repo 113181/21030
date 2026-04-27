@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chromatic Void 2.5 - Balanced & Tutorial</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Courier New', Courier, monospace; color: white; user-select: none; }
+        #ui { position: absolute; top: 20px; left: 20px; z-index: 10; pointer-events: none; }
+        .stat { font-size: 18px; margin-bottom: 5px; letter-spacing: 2px; text-transform: uppercase; }
+        #health-bar { width: 200px; height: 10px; border: 1px solid white; margin-top: 5px; }
+        #health-fill { width: 100%; height: 100%; background: #ff3333; transition: width 0.3s; }
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 24px; height: 24px; border: 1px solid rgba(255,255,255,0.8); border-radius: 50%; transform: translate(-50%, -50%); z-index: 5; }
+        #crosshair::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: white; transform: translate(-50%, -50%); border-radius: 50%; }
+        #spectrum-indicator { position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); display: flex; gap: 30px; z-index: 10; }
+        .spectrum-box { width: 80px; height: 40px; border: 1px solid #333; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; transition: all 0.2s; position: relative; }
+        .spectrum-box.active { border-color: white; transform: scale(1.1); box-shadow: 0 0 15px currentColor; }
+        #red-box { color: #ff3333; }
+        #blue-box { color: #33aaff; }
+        #yellow-box { color: #ffcc00; }
+        
+        #msg-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; background: rgba(0,0,0,0.92); text-align: center; overflow-y: auto; padding: 20px; box-sizing: border-box; }
+        .tutorial-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; max-width: 800px; margin: 20px 0; text-align: left; background: rgba(255,255,255,0.05); padding: 20px; border-radius: 10px; border: 1px solid #333; }
+        .tutorial-item { margin-bottom: 10px; }
+        .item-icon { display: inline-block; width: 15px; height: 15px; margin-right: 10px; border: 1px solid white; }
+        .green { background: #33ff33; box-shadow: 0 0 10px #33ff33; }
+        .purple { background: #ff33ff; box-shadow: 0 0 10px #ff33ff; }
+        
+        h1 { font-size: 48px; margin: 0; letter-spacing: 10px; color: #fff; text-shadow: 0 0 20px #fff; }
+        h2 { font-size: 20px; color: #33aaff; margin-top: 0; border-bottom: 1px solid #33aaff; padding-bottom: 5px; }
+        button { margin-top: 20px; padding: 15px 60px; background: transparent; color: white; border: 1px solid white; cursor: pointer; font-family: inherit; font-size: 20px; transition: all 0.3s; letter-spacing: 5px; }
+        button:hover { background: white; color: black; box-shadow: 0 0 20px white; }
+        
+        #level-info { position: absolute; top: 20px; right: 20px; text-align: right; }
+        #boss-health { position: absolute; top: 80px; left: 50%; transform: translateX(-50%); width: 600px; display: none; }
+        #boss-health-bar { width: 100%; height: 15px; border: 1px solid white; margin-top: 5px; }
+        #boss-health-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ff3, #f33, #33f); }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div class="stat">SCORE: <span id="score">000000</span></div>
+        <div class="stat">OVERLOAD: <span id="overload">0</span>%</div>
+        <div class="stat">HEALTH</div>
+        <div id="health-bar"><div id="health-fill"></div></div>
+    </div>
+    
+    <div id="boss-health">
+        <div class="stat" style="text-align:center">CORE GUARDIAN</div>
+        <div id="boss-health-bar"><div id="boss-health-fill"></div></div>
+    </div>
+
+    <div id="crosshair"></div>
+    
+    <div id="level-info">
+        <div id="level-num" style="font-size: 32px; font-weight: bold;">PHASE 01</div>
+        <div id="level-name" style="color:#aaa;">THE THRESHOLD</div>
+    </div>
+
+    <div id="spectrum-indicator">
+        <div id="red-box" class="spectrum-box active">1:HEAT</div>
+        <div id="blue-box" class="spectrum-box">2:COLD</div>
+        <div id="yellow-box" class="spectrum-box">3:VOID</div>
+    </div>
+
+    <div id="msg-overlay">
+        <h1>CHROMATIC VOID</h1>
+        <div class="tutorial-grid">
+            <div class="tutorial-section">
+                <h2>戰鬥規則 (COMBAT)</h2>
+                <div class="tutorial-item">● <b>[WASD]</b> 移動，<b>[滑鼠]</b> 瞄準與射擊</div>
+                <div class="tutorial-item">● <b>[1, 2, 3]</b> 切換光譜切換</div>
+                <div class="tutorial-item">● 只有在<b>對應顏色</b>的光譜下，敵人與障礙物才會顯現並能被攻擊</div>
+            </div>
+            <div class="tutorial-section">
+                <h2>戰場補給 (SUPPLY)</h2>
+                <div class="tutorial-item"><span class="item-icon green"></span><b>綠色八面體</b>：修復核心，恢復 30% 生命值</div>
+                <div class="tutorial-item"><span class="item-icon purple"></span><b>紫色扭結體</b>：過載核心，啟動 10 秒三連發火力</div>
+                <div class="tutorial-item">● 補給品在所有光譜下皆可拾取</div>
+            </div>
+        </div>
+        <button id="start-btn">開始任務</button>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+        // --- CONFIG ---
+        const SPECTRUMS = { RED: 0, BLUE: 1, YELLOW: 2 };
+        const COLORS = [0xff3344, 0x33ccff, 0xffdd00];
+        const LEVEL_DATA = [
+            { name: "THE THRESHOLD", enemies: 10, types: [0], speed: 0.04 },
+            { name: "NEON CORRIDOR", enemies: 12, types: [0], speed: 0.05 },
+            { name: "FRACTAL SWARM", enemies: 20, types: [0, 1], speed: 0.06 }, // 降低速度
+            { name: "DIMENSIONAL TEAR", enemies: 30, types: [0, 1, 2], speed: 0.08 }, // 同步微調
+            { name: "THE FINAL CORE", enemies: 1, isBoss: true, speed: 0.12 }
+        ];
+
+        // --- STATE ---
+        let scene, camera, renderer, controls, clock;
+        let score = 0, health = 100, overload = 0, currentLevel = 0, activeSpectrum = SPECTRUMS.RED;
+        let enemies = [], projectiles = [], particles = [], barriers = [], powerups = [];
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+        let shakeAmount = 0, shakeDecay = 0.9, gameRunning = false;
+        let velocity = new THREE.Vector3(), direction = new THREE.Vector3();
+        let muzzleFlash, tripleShotTimer = 0;
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x020205);
+            scene.fog = new THREE.FogExp2(0x020205, 0.015);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.body.appendChild(renderer.domElement);
+
+            const ambient = new THREE.AmbientLight(0xffffff, 0.2);
+            scene.add(ambient);
+
+            muzzleFlash = new THREE.PointLight(0xffffff, 0, 10);
+            camera.add(muzzleFlash);
+            scene.add(camera);
+
+            const floorGeo = new THREE.PlaneGeometry(1000, 1000);
+            const floorMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.8, metalness: 0.2 });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            const grid = new THREE.GridHelper(1000, 100, 0x111111, 0x0a0a0a);
+            scene.add(grid);
+
+            controls = new PointerLockControls(camera, document.body);
+            document.getElementById('start-btn').onclick = () => controls.lock();
+
+            controls.addEventListener('lock', () => {
+                document.getElementById('msg-overlay').style.display = 'none';
+                gameRunning = true;
+            });
+
+            controls.addEventListener('unlock', () => {
+                if (health > 0) document.getElementById('msg-overlay').style.display = 'flex';
+                gameRunning = false;
+            });
+
+            window.addEventListener('keydown', onKeyDown);
+            window.addEventListener('keyup', onKeyUp);
+            window.addEventListener('mousedown', () => { if(gameRunning) shoot(); });
+            window.addEventListener('resize', onResize);
+
+            clock = new THREE.Clock();
+            loadLevel(0);
+            animate();
+        }
+
+        function loadLevel(idx) {
+            currentLevel = idx;
+            const data = LEVEL_DATA[idx];
+            document.getElementById('level-num').innerText = `PHASE 0${idx + 1}`;
+            document.getElementById('level-name').innerText = data.name;
+
+            enemies.forEach(e => scene.remove(e.mesh));
+            barriers.forEach(b => scene.remove(b.mesh));
+            powerups.forEach(p => scene.remove(p.mesh));
+            enemies = [];
+            barriers = [];
+            powerups = [];
+
+            if (data.isBoss) {
+                spawnBoss();
+                document.getElementById('boss-health').style.display = 'block';
+            } else {
+                document.getElementById('boss-health').style.display = 'none';
+                for (let i = 0; i < data.enemies; i++) {
+                    setTimeout(() => { if(currentLevel === idx) spawnEnemy(data.types, data.speed); }, i * 300);
+                }
+                for (let i = 0; i < idx * 3; i++) spawnBarrier();
+                // 增加道具數量至 6 個 (3個回血, 3個火力)
+                for (let i = 0; i < 3; i++) spawnPowerup('health');
+                for (let i = 0; i < 3; i++) spawnPowerup('attack');
+            }
+        }
+
+        function spawnPowerup(type) {
+            const group = new THREE.Group();
+            let col;
+
+            if (type === 'health') {
+                col = 0x33ff33;
+                // Create Cross
+                const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2 });
+                const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 0.3), mat);
+                const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.3), mat);
+                group.add(vBar, hBar);
+            } else {
+                col = 0xff33ff;
+                // Create Stylized Gun
+                const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2 });
+                const barrel = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.4, 0.4), mat);
+                const handle = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.6, 0.4), mat);
+                handle.position.set(-0.3, -0.4, 0);
+                group.add(barrel, handle);
+            }
+
+            group.position.set(Math.random() * 100 - 50, 1.5, Math.random() * 100 - 50);
+            scene.add(group);
+            powerups.push({ mesh: group, type, offset: Math.random() * Math.PI });
+        }
+
+        function spawnEnemy(types, speed) {
+            const type = types[Math.floor(Math.random() * types.length)];
+            const spec = Math.floor(Math.random() * 3);
+            let geo, enemyType;
+            if (type === 0) { geo = new THREE.TorusKnotGeometry(0.6, 0.2, 64, 8); enemyType = 'standard'; }
+            else if (type === 1) { geo = new THREE.IcosahedronGeometry(0.4, 0); enemyType = 'swarm'; speed *= 2.5; }
+            else { geo = new THREE.DodecahedronGeometry(1.2, 0); enemyType = 'tank'; speed *= 0.5; }
+            const mat = new THREE.MeshStandardMaterial({ color: COLORS[spec], emissive: COLORS[spec], emissiveIntensity: 0.5, wireframe: true, transparent: true, opacity: 0.1 });
+            const mesh = new THREE.Mesh(geo, mat);
+            const dist = 40 + Math.random() * 20;
+            const angle = Math.random() * Math.PI * 2;
+            mesh.position.set(Math.cos(angle) * dist, 1.5 + Math.random() * 4, Math.sin(angle) * dist);
+            scene.add(mesh);
+            enemies.push({ mesh, spec, speed, enemyType, health: enemyType === 'tank' ? 300 : 100, maxHealth: enemyType === 'tank' ? 300 : 100, offset: Math.random() * 10 });
+        }
+
+        function spawnBoss() {
+            const geo = new THREE.SphereGeometry(5, 32, 32);
+            const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, wireframe: true, transparent: true, opacity: 0.8 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(0, 8, -50);
+            const ringGeo = new THREE.TorusGeometry(8, 0.2, 16, 100);
+            for(let i=0; i<3; i++) {
+                const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: COLORS[i], transparent: true, opacity: 0.5 }));
+                ring.rotation.x = Math.random() * Math.PI;
+                mesh.add(ring);
+            }
+            scene.add(mesh);
+            enemies.push({ mesh, spec: -1, isBoss: true, health: 5000, maxHealth: 5000, speed: 0.02, phaseTimer: 0 });
+        }
+
+        function spawnBarrier() {
+            const geo = new THREE.BoxGeometry(4, 8, 0.5);
+            const spec = Math.floor(Math.random() * 3);
+            const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: COLORS[spec], transparent: true, opacity: 0.2, wireframe: true }));
+            mesh.position.set(Math.random() * 80 - 40, 4, Math.random() * 80 - 40);
+            mesh.rotation.y = Math.random() * Math.PI;
+            scene.add(mesh);
+            barriers.push({ mesh, spec });
+        }
+
+        function createParticles(pos, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const geo = new THREE.SphereGeometry(0.05, 4, 4);
+                const mat = new THREE.MeshBasicMaterial({ color });
+                const p = new THREE.Mesh(geo, mat);
+                p.position.copy(pos);
+                const vel = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.2);
+                particles.push({ mesh: p, vel, life: 1.0 });
+                scene.add(p);
+            }
+        }
+
+        function onKeyDown(e) {
+            switch (e.code) {
+                case 'KeyW': moveForward = true; break;
+                case 'KeyS': moveBackward = true; break;
+                case 'KeyA': moveLeft = true; break;
+                case 'KeyD': moveRight = true; break;
+                case 'Digit1': setSpectrum(SPECTRUMS.RED); break;
+                case 'Digit2': setSpectrum(SPECTRUMS.BLUE); break;
+                case 'Digit3': setSpectrum(SPECTRUMS.YELLOW); break;
+            }
+        }
+
+        function onKeyUp(e) {
+            switch (e.code) {
+                case 'KeyW': moveForward = false; break;
+                case 'KeyS': moveBackward = false; break;
+                case 'KeyA': moveLeft = false; break;
+                case 'KeyD': moveRight = false; break;
+            }
+        }
+
+        function setSpectrum(s) {
+            activeSpectrum = s;
+            document.querySelectorAll('.spectrum-box').forEach(b => b.classList.remove('active'));
+            const boxes = ['red-box', 'blue-box', 'yellow-box'];
+            document.getElementById(boxes[s]).classList.add('active');
+            const targetCol = new THREE.Color(COLORS[s]).multiplyScalar(0.05);
+            scene.background.lerp(targetCol, 0.5);
+        }
+
+        function shoot() {
+            const count = tripleShotTimer > 0 ? 3 : 1;
+            for(let i=0; i<count; i++) {
+                const pGeo = new THREE.BoxGeometry(0.1, 0.1, 1);
+                const pMat = new THREE.MeshBasicMaterial({ color: COLORS[activeSpectrum] });
+                const p = new THREE.Mesh(pGeo, pMat);
+                p.position.copy(camera.position);
+                p.position.y -= 0.2;
+                const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                if (count > 1) dir.x += (i - 1) * 0.1;
+                p.quaternion.copy(camera.quaternion);
+                projectiles.push({ mesh: p, dir, spec: activeSpectrum, life: 2.0 });
+                scene.add(p);
+            }
+            muzzleFlash.color.set(COLORS[activeSpectrum]);
+            muzzleFlash.intensity = 20;
+            setTimeout(() => muzzleFlash.intensity = 0, 50);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            if (gameRunning) {
+                if (tripleShotTimer > 0) tripleShotTimer -= delta;
+                updatePlayer(delta);
+                updateProjectiles(delta);
+                updateEnemies(delta);
+                updateParticles(delta);
+                updateBarriers(delta);
+                updatePowerups(delta);
+                if (shakeAmount > 0.01) {
+                    camera.position.x += (Math.random() - 0.5) * shakeAmount;
+                    camera.position.y += (Math.random() - 0.5) * shakeAmount;
+                    shakeAmount *= shakeDecay;
+                }
+            }
+            renderer.render(scene, camera);
+        }
+
+        function updatePlayer(delta) {
+            velocity.x -= velocity.x * 10.0 * delta;
+            velocity.z -= velocity.z * 10.0 * delta;
+            direction.z = Number(moveForward) - Number(moveBackward);
+            direction.x = Number(moveRight) - Number(moveLeft);
+            direction.normalize();
+            if (moveForward || moveBackward) velocity.z -= direction.z * 100.0 * delta;
+            if (moveLeft || moveRight) velocity.x -= direction.x * 100.0 * delta;
+            controls.moveRight(-velocity.x * delta);
+            controls.moveForward(-velocity.z * delta);
+            camera.position.y = 1.6 + Math.sin(Date.now() * 0.005) * 0.02;
+        }
+
+        function updateProjectiles(delta) {
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.mesh.position.addScaledVector(p.dir, 80 * delta);
+                p.life -= delta;
+                enemies.forEach((e, eIdx) => {
+                    if (p.mesh.position.distanceTo(e.mesh.position) < (e.isBoss ? 6 : 1.5)) {
+                        if (p.spec === e.spec || e.isBoss) {
+                            e.health -= overload > 80 ? 40 : 25;
+                            p.life = 0;
+                            createParticles(p.mesh.position, COLORS[p.spec], 5);
+                            if (e.health <= 0) {
+                                score += e.isBoss ? 10000 : 100;
+                                overload = Math.min(100, overload + 5);
+                                document.getElementById('score').innerText = score.toString().padStart(6, '0');
+                                document.getElementById('overload').innerText = overload;
+                                shakeAmount = e.isBoss ? 0.5 : 0.1;
+                                scene.remove(e.mesh);
+                                enemies.splice(eIdx, 1);
+                            }
+                        }
+                    }
+                });
+                if (p.life <= 0) { scene.remove(p.mesh); projectiles.splice(i, 1); }
+            }
+        }
+
+        function updateEnemies(delta) {
+            enemies.forEach(e => {
+                const targetOpacity = (e.spec === activeSpectrum || e.isBoss) ? 0.8 : 0.05;
+                e.mesh.material.opacity += (targetOpacity - e.mesh.material.opacity) * 0.1;
+                if (e.isBoss) {
+                    e.phaseTimer += delta;
+                    e.mesh.position.x = Math.sin(e.phaseTimer) * 20;
+                    e.mesh.rotation.y += delta;
+                    e.spec = Math.floor(e.phaseTimer % 3);
+                    document.getElementById('boss-health-fill').style.width = (e.health / e.maxHealth * 100) + '%';
+                } else {
+                    const dir = new THREE.Vector3().subVectors(camera.position, e.mesh.position).normalize();
+                    e.mesh.position.addScaledVector(dir, e.speed);
+                    e.mesh.rotation.x += delta * 2;
+                }
+                if (e.mesh.position.distanceTo(camera.position) < 2) {
+                    health -= 0.2; shakeAmount = 0.2;
+                    document.getElementById('health-fill').style.width = health + '%';
+                    if (health <= 0) endGame(false);
+                }
+            });
+            
+            if (enemies.length === 0) {
+                if (currentLevel === 2) {
+                    showCheckpoint();
+                } else if (currentLevel < LEVEL_DATA.length - 1) {
+                    loadLevel(currentLevel + 1);
+                } else if (currentLevel === LEVEL_DATA.length - 1) {
+                    endGame(true);
+                }
+            }
+        }
+
+        function showCheckpoint() {
+            gameRunning = false;
+            controls.unlock();
+            document.getElementById('msg-overlay').style.display = 'flex';
+            document.getElementById('msg-title').innerText = "✧ LEVEL 3 CLEAR ✧";
+            document.getElementById('msg-title').style.color = "#ffcc00";
+            document.getElementById('msg-text').innerHTML = `
+                <div style="font-size: 24px; color: #fff; margin: 20px 0;">
+                    🏆 <b>SPECTRUM MASTER</b> 🏆
+                </div>
+                <div style="color: #aaa;">
+                    維度穩定度已提升至 60%！<br>
+                    你展現了驚人的光譜控制力。<br>
+                    準備好面對更深層的虛空了嗎？
+                </div>
+            `;
+            document.getElementById('start-btn').innerText = "進入 PHASE 04";
+            document.getElementById('start-btn').onclick = () => {
+                loadLevel(3);
+                controls.lock();
+            };
+        }
+
+        function updatePowerups(delta) {
+            for (let i = powerups.length - 1; i >= 0; i--) {
+                const p = powerups[i];
+                p.mesh.rotation.y += delta * 2;
+                p.mesh.position.y = 1.5 + Math.sin(Date.now() * 0.005 + p.offset) * 0.5;
+                if (p.mesh.position.distanceTo(camera.position) < 2.5) {
+                    if (p.type === 'health') { health = Math.min(100, health + 30); document.getElementById('health-fill').style.width = health + '%'; }
+                    else { tripleShotTimer = 10; overload = 100; document.getElementById('overload').innerText = overload; }
+                    createParticles(p.mesh.position, p.type === 'health' ? 0x33ff33 : 0xff33ff, 20);
+                    scene.remove(p.mesh);
+                    powerups.splice(i, 1);
+                }
+            }
+        }
+
+        function updateParticles(delta) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.mesh.position.add(p.vel);
+                p.life -= delta * 2;
+                p.mesh.scale.setScalar(Math.max(0.01, p.life));
+                if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+            }
+        }
+
+        function updateBarriers(delta) {
+            barriers.forEach(b => {
+                const active = b.spec === activeSpectrum;
+                b.mesh.material.opacity = active ? 0.6 : 0.05;
+                if (active && b.mesh.position.distanceTo(camera.position) < 4) {
+                    const repel = new THREE.Vector3().subVectors(camera.position, b.mesh.position).normalize();
+                    velocity.addScaledVector(repel, 5);
+                }
+            });
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function endGame(win) {
+            gameRunning = false;
+            controls.unlock();
+            const overlay = document.getElementById('msg-overlay');
+            const title = document.getElementById('msg-title');
+            const text = document.getElementById('msg-text');
+            const btn = document.getElementById('start-btn');
+
+            overlay.style.display = 'flex';
+            
+            if (win) {
+                title.innerText = "✧ MISSION ACCOMPLISHED ✧";
+                title.style.color = "#33ffaa";
+                title.style.textShadow = "0 0 30px #33ffaa";
+                text.innerHTML = `
+                    <div style="font-size: 24px; color: #fff; margin: 20px 0; letter-spacing: 2px;">
+                        「維度核心已完全穩定，光譜之主降臨。」
+                    </div>
+                    <div style="border: 1px solid #33ffaa; padding: 15px; background: rgba(51, 255, 170, 0.1);">
+                        <span style="color: #aaa;">FINAL SCORE:</span> 
+                        <span style="font-size: 32px; color: #fff; font-weight: bold;">${score.toString().padStart(6, '0')}</span>
+                    </div>
+                    <p style="color: #888; margin-top: 20px;">你成功守護了虛空的邊界，光芒將永不熄滅。</p>
+                `;
+            } else {
+                title.innerText = "☠ MISSION FAILED ☠";
+                title.style.color = "#ff3333";
+                title.style.textShadow = "0 0 30px #ff3333";
+                text.innerHTML = `
+                    <div style="font-size: 24px; color: #fff; margin: 20px 0; letter-spacing: 2px;">
+                        「虛空吞噬了一切，你的信號已消逝。」
+                    </div>
+                    <div style="border: 1px solid #ff3333; padding: 15px; background: rgba(255, 51, 51, 0.1);">
+                        <span style="color: #aaa;">FINAL SCORE:</span> 
+                        <span style="font-size: 32px; color: #fff; font-weight: bold;">${score.toString().padStart(6, '0')}</span>
+                    </div>
+                    <p style="color: #888; margin-top: 20px;">即便信號斷開，你的奮鬥將永遠留在這片光譜中。</p>
+                `;
+            }
+
+            btn.innerText = "REINITIALIZE";
+            btn.onclick = () => location.reload();
+        }
+
+        init();
+    </script>
+</body>
+</html>
